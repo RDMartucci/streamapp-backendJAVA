@@ -18,5 +18,6 @@ public record TitleDetailDto(
         String countries,
         String studios,
         String releaseDate,
-        String backdropUrl
+        String backdropUrl,
+        java.util.List<CastMemberDto> castMembers
 ) {}

@@ -1,6 +1,7 @@
 package com.streamapp.streamappbackend.controller;
 
 import com.streamapp.streamappbackend.service.TitleDetailsService;
+import com.streamapp.streamappbackend.service.CastMetadataCacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.core.io.FileSystemResource;
@@ -15,6 +16,9 @@ public class TitleDetailController {
     @Autowired
     private TitleDetailsService titleDetailsService;
 
+    @Autowired
+    private CastMetadataCacheService castMetadataCacheService;
+
     /**
      * Busca un título por query y devuelve un DTO con los detalles.
      * Parámetro de consulta: q=título a buscar (se limpiará automáticamente).
@@ -23,11 +27,29 @@ public class TitleDetailController {
     @GetMapping("/search")
     public ResponseEntity<?> search(@RequestParam("q") String query,
                                     @RequestParam(value = "path", required = false) String path) {
+        var basic = titleDetailsService.basicDetails(query, path);
+        var cached = castMetadataCacheService.findCachedDetails(path, basic);
+        if (cached.isPresent()) return ResponseEntity.ok(cached.get());
+
         var result = titleDetailsService.searchAndFormat(query);
         if (result == null) {
-            return ResponseEntity.ok(titleDetailsService.basicDetails(query, path));
+            return ResponseEntity.ok(basic);
         }
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(castMetadataCacheService.cacheCastImages(path, result));
+    }
+
+    @GetMapping("/cast-images/{key}")
+    public ResponseEntity<Resource> castImage(@PathVariable String key) {
+        var image = castMetadataCacheService.findCachedImage(key);
+        if (image.isEmpty()) return ResponseEntity.notFound().build();
+        String filename = image.get().getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        MediaType contentType = filename.endsWith(".png") ? MediaType.IMAGE_PNG
+                : filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
+                : MediaType.IMAGE_JPEG;
+        return ResponseEntity.ok()
+                .contentType(contentType)
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(30)).cachePublic())
+                .body(new FileSystemResource(image.get()));
     }
 
     @GetMapping("/local-image")

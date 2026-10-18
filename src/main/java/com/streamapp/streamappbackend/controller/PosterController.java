@@ -156,6 +156,7 @@ public class PosterController {
             if (body.get("title") != null && !body.get("title").isBlank()) item.setTitle(body.get("title"));
             if (body.get("overview") != null) item.setOverview(body.get("overview"));
             if (body.get("cast") != null) item.setCast(body.get("cast"));
+            if (body.get("castMembers") != null) item.setCastMembers(body.get("castMembers"));
             if (body.get("directors") != null) item.setDirectors(body.get("directors"));
             if (body.get("mediaType") != null) item.setMediaTypeDetail(body.get("mediaType"));
             if (body.containsKey("backdropUrl")) {
@@ -179,6 +180,7 @@ public class PosterController {
                     copy.setVoteAverage(item.getVoteAverage());
                     copy.setOverview(item.getOverview());
                     copy.setCast(item.getCast());
+                    copy.setCastMembers(item.getCastMembers());
                     copy.setDirectors(item.getDirectors());
                     copy.setBackdropUrl(item.getBackdropUrl());
                     copy.setMetadataProvider(item.getMetadataProvider());

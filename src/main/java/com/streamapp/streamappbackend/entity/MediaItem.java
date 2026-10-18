@@ -64,6 +64,9 @@ public class MediaItem {
     @Column(name = "cast")
     private String cast;  // top billed actors
 
+    @Column(name = "cast_members", columnDefinition = "TEXT")
+    private String castMembers;
+
     @Column(name = "directors")
     private String directors;
 
@@ -216,6 +219,14 @@ public class MediaItem {
 
     public void setCast(String cast) {
         this.cast = cast;
+    }
+
+    public String getCastMembers() {
+        return castMembers;
+    }
+
+    public void setCastMembers(String castMembers) {
+        this.castMembers = castMembers;
     }
 
     public String getDirectors() {

@@ -36,6 +36,23 @@ Internet.
 
 ## Desarrollo local (avanzado)
 
+### Error de versión de Java al iniciar
+
+El backend requiere Java 21. Si aparece `UnsupportedClassVersionError` con una
+clase compilada como versión `69.0` y un runtime que solo reconoce hasta
+`65.0`, quedaron clases antiguas compiladas con Java 25 en `target`. El POM fija
+el bytecode de compilación a Java 21; limpia los artefactos una vez y vuelve a
+iniciar:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.10"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+.\mvnw.cmd clean spring-boot:run
+```
+
+Ajusta la ruta de `JAVA_HOME` si el JDK 21 está instalado en otra carpeta.
+Comprueba que `java -version` y `.\mvnw.cmd -version` indiquen Java 21.
+
 ### 1. Levantar MySQL con Docker Desktop (Windows 11)
 
 Después de crear el archivo `.env` indicado arriba, levantar solo MySQL con:
@@ -128,6 +145,7 @@ cancelar se conservan y no se revierten.
 | `STREAM_TICKET_TTL_MS` | `1800000` | Vigencia del ticket de streaming (ms) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `admin1234` | Admin seed |
 | `TMDB_API_KEY` | vacío | Clave opcional para metadata de TMDB |
+| `SVHOME_CAST_IMAGE_CACHE_DIR` | `${user.home}/.svhome/cast-images` | Carpeta persistente para fotos del reparto |
 
 Al iniciar el backend local, `TMDB_API_KEY` se carga automáticamente desde el
 archivo `.env` de esta carpeta. También puedes definirla en el entorno; esa
@@ -139,6 +157,14 @@ variable tiene prioridad sobre el archivo:
 
 TMDB proporciona posters y backdrops. SVHome utiliza el backdrop como fondo
 principal de la página de detalle cuando la API devuelve uno.
+
+Al abrir una ficha con conexión, las fotos del reparto se descargan a la carpeta
+de caché local y los datos del reparto (incluidas las rutas de esas fotos) se
+guardan en `media_items.cast_members`. Si luego TMDB no está disponible, el
+detalle reutiliza esos datos y sirve las fotos desde el backend. Conserva la
+carpeta de caché junto con la base de datos para mantener las imágenes después
+de reinstalar o mover el backend; puedes cambiar su ubicación con
+`SVHOME_CAST_IMAGE_CACHE_DIR`.
 
 TMDB es opcional. Si no se configura `TMDB_API_KEY`, la ficha se genera con el
 nombre del archivo y, cuando existen junto al vídeo, con estos archivos locales:

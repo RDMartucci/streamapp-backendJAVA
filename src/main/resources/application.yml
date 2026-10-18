@@ -17,6 +17,8 @@ app:
   media:
     # Directorio raíz del contenido local servido por el backend.
     root: ./media
+    # Caché persistente de fotos de reparto descargadas de TMDB.
+    cast-image-cache-dir: ${SVHOME_CAST_IMAGE_CACHE_DIR:${user.home}/.svhome/cast-images}
   jwt:
     # Secreto para firmar tokens JWT (en producción sobrecargarlo por variable de entorno).
     secret: ${JWT_SECRET:StreamApp_Dev_Secret_Key_Change_This_In_Production_2024!}

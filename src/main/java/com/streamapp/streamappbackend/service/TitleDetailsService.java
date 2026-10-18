@@ -113,7 +113,7 @@ public class TitleDetailsService {
         String mediaType = rawQuery != null && titleParser.mediaTypeDetail(rawQuery, true).equals("series")
                 ? "series" : "movie";
         return new TitleDetailDto(title, original, year, genres, overview, "", "", null,
-                posterUrl, mediaType, null, null, null, null, null, null, null, backdropUrl);
+                posterUrl, mediaType, null, null, null, null, null, null, null, backdropUrl, java.util.List.of());
     }
 
     private Path sibling(Path media, String filename) {
@@ -231,7 +231,7 @@ public class TitleDetailsService {
                 String overview = n.path("overview").asText("");
                     candidates.putIfAbsent(mediaType + ":" + tmdbId,
                             new TitleDetailDto(title, original, year, "", overview, "", "", null, posterUrl,
-                                    mediaType.equals("tv") ? "series" : "movie", tmdbId, vote, null, null, null, null, date, null));
+                                    mediaType.equals("tv") ? "series" : "movie", tmdbId, vote, null, null, null, null, date, null, java.util.List.of()));
                 }
             }
             return new java.util.ArrayList<>(candidates.values());
@@ -270,10 +270,13 @@ public class TitleDetailsService {
             if (countries.isBlank()) countries = joinNames(n.get("origin_country"));
             String studios = joinNames(n.get("production_companies"));
             String releaseDate = n.path("release_date").asText(null);
-            String cast = extractCast(n.get("credits"));
+            java.util.List<com.streamapp.streamappbackend.dto.CastMemberDto> castMembers = extractCastMembers(n.get("credits"));
+            String cast = castMembers.stream()
+                    .map(com.streamapp.streamappbackend.dto.CastMemberDto::name)
+                    .collect(java.util.stream.Collectors.joining(", "));
             String directors = extractDirectors(n.get("credits"));
             String trailerUrl = extractTrailer(n.get("videos"));
-            return new TitleDetailDto(title, original, year, genres, overview, cast, directors, trailerUrl, posterUrl, "movie", (long) tmdbId, vote, null, runtime, countries, studios, releaseDate, backdropUrl);
+            return new TitleDetailDto(title, original, year, genres, overview, cast, directors, trailerUrl, posterUrl, "movie", (long) tmdbId, vote, null, runtime, countries, studios, releaseDate, backdropUrl, castMembers);
         } catch (Exception e) {
             return null;
         }
@@ -303,7 +306,10 @@ public class TitleDetailsService {
             String backdrop = n.path("backdrop_path").asText(null);
             String backdropUrl = backdrop != null && !backdrop.equals("null") && !backdrop.isBlank() ? imageBaseUrl + "/w1280" + backdrop : null;
             Double vote = n.path("vote_average").isNumber() ? n.path("vote_average").asDouble() : null;
-            String cast = extractCast(n.get("aggregate_credits"));
+            java.util.List<com.streamapp.streamappbackend.dto.CastMemberDto> castMembers = extractCastMembers(n.get("aggregate_credits"));
+            String cast = castMembers.stream()
+                    .map(com.streamapp.streamappbackend.dto.CastMemberDto::name)
+                    .collect(java.util.stream.Collectors.joining(", "));
             String directors = extractDirectors(n.get("aggregate_credits"));
             if (directors.isBlank()) directors = joinNames(n.get("created_by"));
             String trailerUrl = extractTrailer(n.get("videos"));
@@ -316,7 +322,7 @@ public class TitleDetailsService {
             String studios = joinNames(n.get("production_companies"));
             if (studios.isBlank()) studios = joinNames(n.get("networks"));
             String releaseDate = n.path("first_air_date").asText(null);
-            return new TitleDetailDto(title, original, year, genres, overview, cast, directors, trailerUrl, posterUrl, "series", (long) tmdbId, vote, seasons, runtime, countries, studios, releaseDate, backdropUrl);
+            return new TitleDetailDto(title, original, year, genres, overview, cast, directors, trailerUrl, posterUrl, "series", (long) tmdbId, vote, seasons, runtime, countries, studios, releaseDate, backdropUrl, castMembers);
         } catch (Exception e) {
             return null;
         }
@@ -361,19 +367,22 @@ public class TitleDetailsService {
         return sb.toString();
     }
 
-    private String extractCast(JsonNode credits) {
-        if (credits == null) return "";
+    private java.util.List<com.streamapp.streamappbackend.dto.CastMemberDto> extractCastMembers(JsonNode credits) {
+        if (credits == null) return java.util.List.of();
         JsonNode cast = credits.get("cast");
-        if (cast == null || !cast.isArray()) return "";
-        StringBuilder sb = new StringBuilder();
-        int c = 0;
+        if (cast == null || !cast.isArray()) return java.util.List.of();
+        java.util.List<com.streamapp.streamappbackend.dto.CastMemberDto> members = new java.util.ArrayList<>();
         for (JsonNode p : cast) {
-            if (c++ >= 5) break;
+            if (members.size() >= 5) break;
             String name = p.path("name").asText("");
-            if (!name.isBlank()) sb.append(name).append(", ");
+            if (name.isBlank()) continue;
+            String profilePath = p.path("profile_path").asText("");
+            String profileUrl = profilePath.isBlank() || "null".equals(profilePath)
+                    ? null : imageBaseUrl + "/w185" + profilePath;
+            members.add(new com.streamapp.streamappbackend.dto.CastMemberDto(
+                    name, p.path("character").asText(""), profileUrl));
         }
-        if (sb.length() >= 2) sb.setLength(sb.length() - 2);
-        return sb.toString();
+        return members;
     }
 
     private String extractDirectors(JsonNode credits) {
