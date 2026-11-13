@@ -48,6 +48,7 @@ public class LibraryCatalogService {
     private final MediaItemRepository mediaItemRepository;
     private final MediaItemDtoMapper mediaItemDtoMapper;
     private final TitleDetailsService titleDetailsService;
+    private final LibraryCatalogCleanupService libraryCatalogCleanupService;
     private final ConcurrentHashMap<String, AtomicBoolean> scanCancellations = new ConcurrentHashMap<>();
 
     public LibraryCatalogService(UserRootsService userRootsService,
@@ -55,13 +56,15 @@ public class LibraryCatalogService {
                                  TitleParser titleParser,
                                  MediaItemRepository mediaItemRepository,
                                  MediaItemDtoMapper mediaItemDtoMapper,
-                                 TitleDetailsService titleDetailsService) {
+                                 TitleDetailsService titleDetailsService,
+                                 LibraryCatalogCleanupService libraryCatalogCleanupService) {
         this.userRootsService = userRootsService;
         this.mediaTypeResolver = mediaTypeResolver;
         this.titleParser = titleParser;
         this.mediaItemRepository = mediaItemRepository;
         this.mediaItemDtoMapper = mediaItemDtoMapper;
         this.titleDetailsService = titleDetailsService;
+        this.libraryCatalogCleanupService = libraryCatalogCleanupService;
     }
 
     public LibraryScanResult scan(User user) {
@@ -73,6 +76,7 @@ public class LibraryCatalogService {
         int indexed = 0;
         int updated = 0;
         int skipped = 0;
+        List<Path> completelyScannedRoots = new ArrayList<>();
 
         try {
             for (String root : userRootsService.getRoots(user)) {
@@ -84,6 +88,7 @@ public class LibraryCatalogService {
                 }
                 try {
                     final int[] counters = { indexed, updated, skipped };
+                    final boolean[] complete = { true };
                     Files.walkFileTree(rootPath, new SimpleFileVisitor<>() {
                         @Override
                         public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
@@ -116,22 +121,30 @@ public class LibraryCatalogService {
                         @Override
                         public FileVisitResult visitFileFailed(Path file, IOException exc) {
                             counters[2]++;
+                            complete[0] = false;
                             return cancellation.get() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
                         }
 
                         @Override
                         public FileVisitResult postVisitDirectory(Path dir, IOException exc) {
+                            if (exc != null) complete[0] = false;
                             return cancellation.get() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
                         }
                     });
                     indexed = counters[0];
                     updated = counters[1];
                     skipped = counters[2];
+                    if (complete[0] && !cancellation.get()) {
+                        completelyScannedRoots.add(rootPath.toAbsolutePath().normalize());
+                    }
                 } catch (IOException | SecurityException e) {
                     throw new IllegalStateException("No se pudo escanear la biblioteca: " + root, e);
                 }
             }
-            if (!cancellation.get()) enrichMissingMetadata(user, cancellation);
+            if (!cancellation.get()) {
+                libraryCatalogCleanupService.removeMissingItems(completelyScannedRoots);
+                enrichMissingMetadata(user, cancellation);
+            }
             return new LibraryScanResult(indexed, updated, skipped, cancellation.get());
         } finally {
             scanCancellations.remove(username, cancellation);
@@ -265,7 +278,8 @@ public class LibraryCatalogService {
     private void enrichMissingMetadata(User user, AtomicBoolean cancellation) {
         for (MediaItem item : list(user)) {
             if (cancellation.get()) return;
-            if (item.getMediaType() != MediaItem.MediaType.VIDEO
+            if ("manual".equalsIgnoreCase(item.getMetadataProvider())
+                    || item.getMediaType() != MediaItem.MediaType.VIDEO
                     || (hasText(item.getCast())
                     && hasText(item.getDirectors())
                     && item.getYear() != null
@@ -380,12 +394,15 @@ public class LibraryCatalogService {
         MediaItem item = mediaItemRepository.findByPath(normalizedPath)
                 .orElseGet(() -> mediaItemRepository.findByNormalizedPath(normalizedPath)
                         .orElseGet(MediaItem::new));
-        item.setTitle(titleParser.clean(path.getFileName().toString()));
+        boolean manualMetadata = "manual".equalsIgnoreCase(item.getMetadataProvider());
+        if (!manualMetadata) {
+            item.setTitle(titleParser.clean(path.getFileName().toString()));
+            item.setMediaTypeDetail(titleParser.mediaTypeDetail(
+                    path.getFileName().toString(), mediaTypeResolver.resolveType(path.getFileName().toString()) == MediaItem.MediaType.VIDEO));
+        }
         item.setPath(normalizedPath);
         item.setSourceType(MediaItem.SourceType.LOCAL);
         item.setMediaType(mediaTypeResolver.resolveType(path.getFileName().toString()));
-        item.setMediaTypeDetail(titleParser.mediaTypeDetail(
-                path.getFileName().toString(), item.getMediaType() == MediaItem.MediaType.VIDEO));
         item.setContentType(contentType(path));
         item.setSizeBytes(Files.size(path));
         item.setLastModified(Files.getLastModifiedTime(path).toInstant());

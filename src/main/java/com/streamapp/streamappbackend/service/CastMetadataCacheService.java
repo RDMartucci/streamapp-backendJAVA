@@ -53,36 +53,45 @@ public class CastMetadataCacheService {
 
     public Optional<TitleDetailDto> findCachedDetails(String mediaPath, TitleDetailDto fallback) {
         return findMediaItem(mediaPath)
-                .filter(item -> item.getCastMembers() != null && !item.getCastMembers().isBlank())
                 .flatMap(item -> {
-                    try {
-                        List<CastMemberDto> members = objectMapper.readValue(
-                                item.getCastMembers(), new TypeReference<>() {});
-                        if (members.isEmpty()) return Optional.empty();
-                        return Optional.of(new TitleDetailDto(
-                                valueOrFallback(item.getTitle(), fallback.title()),
-                                valueOrFallback(item.getTitleOriginal(), fallback.titleOriginal()),
-                                item.getYear() != null ? item.getYear() : fallback.year(),
-                                valueOrFallback(item.getGenres(), fallback.genres()),
-                                valueOrFallback(item.getOverview(), fallback.overview()),
-                                valueOrFallback(item.getCast(), fallback.cast()),
-                                valueOrFallback(item.getDirectors(), fallback.directors()),
-                                fallback.trailerUrl(),
-                                item.getPosterUrl() != null ? item.getPosterUrl() : fallback.posterUrl(),
-                                "series".equals(item.getMediaTypeDetail()) ? "series" : fallback.mediaType(),
-                                item.getTmdbId() != null ? item.getTmdbId() : fallback.tmdbId(),
-                                item.getVoteAverage() != null ? item.getVoteAverage() : fallback.voteAverage(),
-                                fallback.seasons(),
-                                fallback.runtime(),
-                                fallback.countries(),
-                                fallback.studios(),
-                                fallback.releaseDate(),
-                                item.getBackdropUrl() != null ? item.getBackdropUrl() : fallback.backdropUrl(),
-                                members));
-                    } catch (IOException e) {
-                        log.warn("No se pudo leer el reparto en caché de {}", mediaPath, e);
+                    boolean manual = "manual".equalsIgnoreCase(item.getMetadataProvider());
+                    if (!manual && (item.getCastMembers() == null || item.getCastMembers().isBlank())) {
                         return Optional.empty();
                     }
+                    List<CastMemberDto> members = List.of();
+                    try {
+                        if (item.getCastMembers() != null && !item.getCastMembers().isBlank()) {
+                            List<CastMemberDto> cachedMembers = objectMapper.readValue(
+                                    item.getCastMembers(), new TypeReference<>() {});
+                            members = cachedMembers == null ? List.of() : cachedMembers;
+                        }
+                    } catch (IOException e) {
+                        log.warn("No se pudo leer el reparto en caché de {}", mediaPath, e);
+                        if (!manual) return Optional.empty();
+                    }
+                    if (!manual && members.isEmpty()) return Optional.empty();
+                    return Optional.of(new TitleDetailDto(
+                            manual ? item.getTitle() : valueOrFallback(item.getTitle(), fallback.title()),
+                            manual ? item.getTitleOriginal() : valueOrFallback(item.getTitleOriginal(), fallback.titleOriginal()),
+                            manual ? item.getYear() : item.getYear() != null ? item.getYear() : fallback.year(),
+                            manual ? item.getGenres() : valueOrFallback(item.getGenres(), fallback.genres()),
+                            manual ? item.getOverview() : valueOrFallback(item.getOverview(), fallback.overview()),
+                            manual ? item.getCast() : valueOrFallback(item.getCast(), fallback.cast()),
+                            manual ? item.getDirectors() : valueOrFallback(item.getDirectors(), fallback.directors()),
+                            fallback.trailerUrl(),
+                            manual ? item.getPosterUrl() : item.getPosterUrl() != null ? item.getPosterUrl() : fallback.posterUrl(),
+                            manual ? item.getMediaTypeDetail()
+                                    : "series".equals(item.getMediaTypeDetail()) ? "series" : fallback.mediaType(),
+                            item.getTmdbId() != null ? item.getTmdbId() : fallback.tmdbId(),
+                            manual ? item.getVoteAverage()
+                                    : item.getVoteAverage() != null ? item.getVoteAverage() : fallback.voteAverage(),
+                            fallback.seasons(),
+                            fallback.runtime(),
+                            fallback.countries(),
+                            fallback.studios(),
+                            fallback.releaseDate(),
+                            manual ? item.getBackdropUrl() : item.getBackdropUrl() != null ? item.getBackdropUrl() : fallback.backdropUrl(),
+                            members));
                 });
     }
 

@@ -64,6 +64,33 @@ class CastMetadataCacheServiceTest {
         assertTrue(cacheService.findCachedImage(".." + key).isEmpty());
     }
 
+    @Test
+    void returnsManuallySavedMetadataWithoutCastMembers() {
+        MediaItem item = new MediaItem();
+        item.setTitle("Título editado");
+        item.setTitleOriginal("Título original editado");
+        item.setYear(2024);
+        item.setGenres("Drama");
+        item.setOverview("Sinopsis editada");
+        item.setCast("Actriz editada");
+        item.setDirectors("Director editado");
+        item.setMediaTypeDetail("movie");
+        item.setMetadataProvider("manual");
+        when(mediaItemRepository.findByNormalizedPath("C:/media/pelicula.mp4")).thenReturn(Optional.of(item));
+
+        TitleDetailDto cached = cacheService.findCachedDetails(
+                "C:\\media\\pelicula.mp4", detailWithCast()).orElseThrow();
+
+        assertEquals("Título editado", cached.title());
+        assertEquals("Título original editado", cached.titleOriginal());
+        assertEquals(2024, cached.year());
+        assertEquals("Drama", cached.genres());
+        assertEquals("Sinopsis editada", cached.overview());
+        assertEquals("Actriz editada", cached.cast());
+        assertEquals("Director editado", cached.directors());
+        assertTrue(cached.castMembers().isEmpty());
+    }
+
     private TitleDetailDto detailWithCast() {
         return new TitleDetailDto(
                 "Película", "Película", 2026, "", "", "Actriz", "", null, null, "movie",

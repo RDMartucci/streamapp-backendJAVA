@@ -87,7 +87,7 @@ Servidor en `http://localhost:8081`. El `DataInitializer` crea el admin de arran
 | GET | `/api/explorer` | Autenticado | Explorar contenido (navegación, streamUrl firmado) |
 | GET | `/api/library` | Autenticado | Biblioteca paginada con filtros por título, tipo, actor, director, año, género y puntuación mínima |
 | GET | `/api/library/filter-options` | Autenticado | Opciones de metadata disponibles para los filtros del usuario |
-| POST | `/api/library/scan` | Autenticado | Escanear raíces y actualizar catálogo y metadata |
+| POST | `/api/library/scan` | Autenticado | Escanear raíces, actualizar catálogo y metadata, y depurar archivos multimedia inexistentes en raíces recorridas completamente |
 | POST | `/api/library/scan/cancel` | Autenticado | Solicitar la cancelación del escaneo activo del usuario |
 | GET | `/api/library/items` | Autenticado | Listar los elementos completos del catálogo del usuario |
 | GET | `/api/stream/{ticket}` | Público | Streaming por rangos (HTTP Range, 206) |
@@ -124,7 +124,15 @@ y se derivan del catálogo del usuario.
 La cancelación del escaneo es cooperativa: se procesa entre operaciones del
 recorrido y del enriquecimiento de metadata. Las consultas a TMDB iniciadas por
 el escaneo pueden interrumpirse. Los cambios de catálogo guardados antes de
-cancelar se conservan y no se revierten.
+cancelar se conservan y no se revierten. La depuración de entradas huérfanas se
+ejecuta solo después de un escaneo completo y no cancelado de cada raíz
+accesible. Si un archivo multimedia previamente catalogado ya no existe, se
+elimina del catálogo y también de favoritos y playlists; las raíces
+inaccesibles, las rutas no recorridas por errores del filesystem y los
+escaneos cancelados se excluyen de esa depuración.
+
+Los títulos cuya metadata fue guardada manualmente mantienen esos valores al
+volver a consultarse y no se sobrescriben durante el escaneo de la biblioteca.
 
 ## Swagger / OpenAPI
 
