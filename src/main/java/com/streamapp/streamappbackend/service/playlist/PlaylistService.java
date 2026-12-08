@@ -133,7 +133,8 @@ public class PlaylistService {
                             item.getGenres(),
                             item.getCast(),
                             item.getDirectors(),
-                            item.getVoteAverage());
+                            item.getVoteAverage(),
+                            item.getTitleOriginal());
                 })
                 .toList();
         return new PlaylistDto(

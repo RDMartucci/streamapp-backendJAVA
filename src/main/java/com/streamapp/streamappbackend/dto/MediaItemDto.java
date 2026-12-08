@@ -24,6 +24,7 @@ public record MediaItemDto(
         String genres,
         String cast,
         String directors,
-        Double voteAverage
+        Double voteAverage,
+        String titleOriginal
 ) {
 }

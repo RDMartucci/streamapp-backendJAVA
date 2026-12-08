@@ -284,6 +284,7 @@ public class LibraryCatalogService {
                     && hasText(item.getDirectors())
                     && item.getYear() != null
                     && hasText(item.getGenres())
+                    && hasText(item.getTitleOriginal())
                     && item.getVoteAverage() != null)) {
                 continue;
             }
@@ -303,6 +304,10 @@ public class LibraryCatalogService {
                 }
                 if (cancellation.get()) return;
                 boolean changed = false;
+                if (hasText(details.titleOriginal()) && !details.titleOriginal().equals(item.getTitleOriginal())) {
+                    item.setTitleOriginal(details.titleOriginal());
+                    changed = true;
+                }
                 if (details.year() != null && !details.year().equals(item.getYear())) {
                     item.setYear(details.year());
                     changed = true;

@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,6 +54,28 @@ class PosterControllerTest {
         assertEquals(2008, copy.getYear());
         assertEquals("Action, Science Fiction", copy.getGenres());
         verify(mediaItemRepository).findAllByTmdbIdAndMediaTypeDetail(1726L, "movie");
+    }
+
+    @Test
+    void doesNotOverwriteManuallySavedMetadataWithDiscoveredMetadata() {
+        MediaItem item = mediaItem(1L, 1726L, "movie");
+        item.setTitle("Título elegido por el usuario");
+        item.setPosterUrl("https://image.tmdb.org/t/p/w342/manual.jpg");
+        item.setMetadataProvider("manual");
+        when(mediaItemRepository.findByPath("F:/media/Iron Man.mp4"))
+                .thenReturn(Optional.of(item));
+
+        var response = posterController.setPosterByPath(null, Map.of(
+                "path", "F:/media/Iron Man.mp4",
+                "posterUrl", "https://image.tmdb.org/t/p/w342/automatic.jpg",
+                "title", "Iron Man",
+                "year", "2008",
+                "metadataProvider", "tmdb"));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Título elegido por el usuario", item.getTitle());
+        assertEquals("https://image.tmdb.org/t/p/w342/manual.jpg", item.getPosterUrl());
+        verify(mediaItemRepository, never()).saveAndFlush(any(MediaItem.class));
     }
 
     private MediaItem mediaItem(Long id, Long tmdbId, String mediaTypeDetail) {

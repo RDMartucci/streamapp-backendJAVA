@@ -142,6 +142,11 @@ public class PosterController {
                     return ResponseEntity.status(404).body(Map.of("error", "MediaItem no encontrado para path: " + path));
                 }
             }
+            String metadataProvider = body.get("metadataProvider");
+            if ("manual".equalsIgnoreCase(item.getMetadataProvider())
+                    && !"manual".equalsIgnoreCase(metadataProvider)) {
+                return ResponseEntity.ok(Map.of("posterUrl", item.getPosterUrl() == null ? "" : item.getPosterUrl()));
+            }
             Long tmdbId = parseTmdbId(body.get("tmdbId"));
             if (tmdbId != null) item.setTmdbId(tmdbId);
             if (posterUrl != null && !posterUrl.isBlank()) {
@@ -162,8 +167,8 @@ public class PosterController {
             if (body.containsKey("backdropUrl")) {
                 item.setBackdropUrl(body.get("backdropUrl"));
             }
-            if (body.get("metadataProvider") != null && !body.get("metadataProvider").isBlank()) {
-                item.setMetadataProvider(body.get("metadataProvider"));
+            if (metadataProvider != null && !metadataProvider.isBlank()) {
+                item.setMetadataProvider(metadataProvider);
             }
             java.time.Instant updatedAt = java.time.Instant.now();
             item.setMetadataUpdatedAt(updatedAt);

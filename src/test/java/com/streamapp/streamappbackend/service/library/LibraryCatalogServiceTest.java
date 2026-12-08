@@ -1,5 +1,6 @@
 package com.streamapp.streamappbackend.service.library;
 
+import com.streamapp.streamappbackend.dto.TitleDetailDto;
 import com.streamapp.streamappbackend.entity.MediaItem;
 import com.streamapp.streamappbackend.entity.User;
 import com.streamapp.streamappbackend.repository.MediaItemRepository;
@@ -20,6 +21,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -77,5 +80,48 @@ class LibraryCatalogServiceTest {
         assertEquals("series", item.getMediaTypeDetail());
         verify(mediaItemRepository).save(item);
         verify(libraryCatalogCleanupService).removeMissingItems(List.of(root.toAbsolutePath().normalize()));
+    }
+
+    @Test
+    void scanStoresOriginalTitleWhenCatalogMetadataIsAlreadyComplete() throws Exception {
+        Path mediaFile = Files.createFile(root.resolve("localized-title.mkv"));
+        String normalizedPath = mediaFile.toAbsolutePath().normalize().toString().replace('\\', '/');
+        MediaItem item = new MediaItem();
+        item.setId(2L);
+        item.setPath(normalizedPath);
+        item.setTitle("Título local");
+        item.setMetadataProvider("tmdb");
+        item.setMediaType(MediaItem.MediaType.VIDEO);
+        item.setMediaTypeDetail("movie");
+        item.setTmdbId(42L);
+        item.setYear(2020);
+        item.setGenres("Drama");
+        item.setCast("Actor");
+        item.setDirectors("Director");
+        item.setVoteAverage(8.0);
+        User user = new User();
+        user.setUsername("test");
+        when(userRootsService.getRoots(user)).thenReturn(List.of(root.toString()));
+        when(mediaItemRepository.findByPath(normalizedPath)).thenReturn(Optional.of(item));
+        when(mediaItemRepository.findByNormalizedPath(normalizedPath)).thenReturn(Optional.of(item));
+        when(mediaItemRepository.findByNormalizedPathPrefix(normalizedPath.substring(0, normalizedPath.lastIndexOf('/'))))
+                .thenReturn(List.of(item));
+        when(titleDetailsService.getMovieDetails(eq(42), any(java.util.function.BooleanSupplier.class)))
+                .thenReturn(new TitleDetailDto(
+                        "Título local", "Original title", 2020, "Drama", "Overview", "Actor", "Director",
+                        "", null, "movie", 42L, 8.0, List.of(), 120, "", "", "", null, List.of()));
+
+        LibraryCatalogService service = new LibraryCatalogService(
+                userRootsService,
+                new MediaTypeResolver(),
+                new TitleParser(),
+                mediaItemRepository,
+                mediaItemDtoMapper,
+                titleDetailsService,
+                libraryCatalogCleanupService);
+
+        service.scan(user);
+
+        assertEquals("Original title", item.getTitleOriginal());
     }
 }

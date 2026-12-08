@@ -82,7 +82,8 @@ public class FavoriteService {
                 item.getGenres(),
                 item.getCast(),
                 item.getDirectors(),
-                item.getVoteAverage());
+                item.getVoteAverage(),
+                item.getTitleOriginal());
         return new FavoriteDto(favoriteId, itemDto, createdAt);
     }
 }
