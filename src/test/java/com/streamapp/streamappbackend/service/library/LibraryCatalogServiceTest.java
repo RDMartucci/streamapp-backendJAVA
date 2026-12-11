@@ -6,6 +6,7 @@ import com.streamapp.streamappbackend.entity.User;
 import com.streamapp.streamappbackend.repository.MediaItemRepository;
 import com.streamapp.streamappbackend.service.TitleDetailsService;
 import com.streamapp.streamappbackend.service.explorer.MediaTypeResolver;
+import com.streamapp.streamappbackend.service.explorer.ExplorerFolderMetricsService;
 import com.streamapp.streamappbackend.service.explorer.TitleParser;
 import com.streamapp.streamappbackend.service.explorer.UserRootsService;
 import com.streamapp.streamappbackend.service.media.MediaItemDtoMapper;
@@ -47,9 +48,13 @@ class LibraryCatalogServiceTest {
     @Mock
     private LibraryCatalogCleanupService libraryCatalogCleanupService;
 
+    @Mock
+    private ExplorerFolderMetricsService folderMetricsService;
+
     @Test
     void scanPreservesManuallyEditedTitleAndMediaType() throws Exception {
         Path mediaFile = Files.createFile(root.resolve("original-name.mkv"));
+        Files.createDirectory(root.resolve("season-one"));
         String normalizedPath = mediaFile.toAbsolutePath().normalize().toString().replace('\\', '/');
         MediaItem item = new MediaItem();
         item.setId(1L);
@@ -72,13 +77,15 @@ class LibraryCatalogServiceTest {
                 mediaItemRepository,
                 mediaItemDtoMapper,
                 titleDetailsService,
-                libraryCatalogCleanupService);
+                libraryCatalogCleanupService,
+                folderMetricsService);
 
         service.scan(user);
 
         assertEquals("Título editado manualmente", item.getTitle());
         assertEquals("series", item.getMediaTypeDetail());
         verify(mediaItemRepository).save(item);
+        verify(folderMetricsService).recordScannedFolderCount(user, root.toString(), 2);
         verify(libraryCatalogCleanupService).removeMissingItems(List.of(root.toAbsolutePath().normalize()));
     }
 
@@ -118,7 +125,8 @@ class LibraryCatalogServiceTest {
                 mediaItemRepository,
                 mediaItemDtoMapper,
                 titleDetailsService,
-                libraryCatalogCleanupService);
+                libraryCatalogCleanupService,
+                folderMetricsService);
 
         service.scan(user);
 

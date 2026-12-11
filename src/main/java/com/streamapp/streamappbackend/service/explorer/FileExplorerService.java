@@ -26,17 +26,20 @@ public class FileExplorerService {
     private final StreamTicketService streamTicketService;
     private final PathAccessValidator pathAccessValidator;
     private final MediaItemRepository mediaItemRepository;
+    private final ExplorerFolderMetricsService folderMetricsService;
 
     public FileExplorerService(UserRootsService userRootsService,
                                MediaTypeResolver mediaTypeResolver,
                                StreamTicketService streamTicketService,
                                PathAccessValidator pathAccessValidator,
-                               MediaItemRepository mediaItemRepository) {
+                               MediaItemRepository mediaItemRepository,
+                               ExplorerFolderMetricsService folderMetricsService) {
         this.userRootsService = userRootsService;
         this.mediaTypeResolver = mediaTypeResolver;
         this.streamTicketService = streamTicketService;
         this.pathAccessValidator = pathAccessValidator;
         this.mediaItemRepository = mediaItemRepository;
+        this.folderMetricsService = folderMetricsService;
     }
 
     /**
@@ -89,6 +92,7 @@ public class FileExplorerService {
             throw new NotFoundException("No se pudo leer el directorio: " + rawPath);
         }
 
+        folderMetricsService.recordVisit(user, resolved);
         nodes.sort(Comparator
                 .comparing(ExplorerNode::directory)
                 .thenComparing(n -> n.name().toLowerCase(Locale.ROOT)));

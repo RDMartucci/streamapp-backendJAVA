@@ -85,11 +85,17 @@ Servidor en `http://localhost:8081`. El `DataInitializer` crea el admin de arran
 | POST | `/api/roots` | Autenticado | Agregar raíz (máx. 5) |
 | DELETE | `/api/roots?path=...` | Autenticado | Quitar raíz |
 | GET | `/api/explorer` | Autenticado | Explorar contenido (navegación, streamUrl firmado) |
+| GET | `/api/explorer/stats` | Autenticado | Carpetas detectadas en el último escaneo completo y carpetas visitadas por fuente |
 | GET | `/api/library` | Autenticado | Biblioteca paginada con filtros por título, tipo, actor, director, año, género y puntuación mínima |
 | GET | `/api/library/filter-options` | Autenticado | Opciones de metadata disponibles para los filtros del usuario |
 | POST | `/api/library/scan` | Autenticado | Escanear raíces, actualizar catálogo y metadata, y depurar archivos multimedia inexistentes en raíces recorridas completamente |
 | POST | `/api/library/scan/cancel` | Autenticado | Solicitar la cancelación del escaneo activo del usuario |
 | GET | `/api/library/items` | Autenticado | Listar los elementos completos del catálogo del usuario |
+| GET | `/api/playback/stats` | Autenticado | Reproducciones iniciadas y última posición por título y reproductor |
+| POST | `/api/playback/browser/start` | Autenticado | Iniciar sesión de reproducción en navegador y obtener posición guardada |
+| POST | `/api/playback/browser/progress` | Autenticado | Guardar avance del reproductor del navegador |
+| POST | `/api/playback/vlc/prepare` | Autenticado | Preparar sesión VLC y emitir token de reporte firmado |
+| POST | `/api/playback/report` | Token firmado | Registrar inicio, avance o detención reportados por el puente VLC |
 | GET | `/api/stream/{ticket}` | Público | Streaming por rangos (HTTP Range, 206) |
 | GET/POST | `/api/favorites` | USER/ADMIN | Favoritos del usuario |
 | DELETE | `/api/favorites?path=...` | USER/ADMIN | Quitar favorito |
@@ -133,6 +139,17 @@ escaneos cancelados se excluyen de esa depuración.
 
 Los títulos cuya metadata fue guardada manualmente mantienen esos valores al
 volver a consultarse y no se sobrescriben durante el escaneo de la biblioteca.
+Al completar el recorrido de una raíz, el escaneo persiste el total de carpetas
+encontradas; si el recorrido se cancela o encuentra errores, conserva la última
+métrica completa. Las visitas del explorador se guardan por usuario y raíz.
+
+## Historial de reproducción
+
+Las sesiones del navegador se cuentan cuando el medio empieza a reproducirse y
+guardan la última posición. El puente VLC informa el estado mediante un token
+firmado asociado a una sesión, sin enviar la ruta del archivo en ese token. La
+posición se actualiza periódicamente y se usa para la acción de reanudar. El
+endpoint de reporte es público solo porque valida ese token firmado.
 
 ## Swagger / OpenAPI
 

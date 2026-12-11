@@ -85,6 +85,7 @@ public class SecurityConfig {
                         // Público: registro, login, swagger, h2-console, streaming y TMDB
                         .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers("/api/stream/**").permitAll()
+                        .requestMatchers("/api/playback/report").permitAll()
                         .requestMatchers("/api/tmdb/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()

@@ -13,6 +13,7 @@ import com.streamapp.streamappbackend.service.media.MediaItemDtoMapper;
 import com.streamapp.streamappbackend.service.explorer.MediaTypeResolver;
 import com.streamapp.streamappbackend.service.explorer.TitleParser;
 import com.streamapp.streamappbackend.service.explorer.UserRootsService;
+import com.streamapp.streamappbackend.service.explorer.ExplorerFolderMetricsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -49,6 +50,7 @@ public class LibraryCatalogService {
     private final MediaItemDtoMapper mediaItemDtoMapper;
     private final TitleDetailsService titleDetailsService;
     private final LibraryCatalogCleanupService libraryCatalogCleanupService;
+    private final ExplorerFolderMetricsService folderMetricsService;
     private final ConcurrentHashMap<String, AtomicBoolean> scanCancellations = new ConcurrentHashMap<>();
 
     public LibraryCatalogService(UserRootsService userRootsService,
@@ -57,7 +59,8 @@ public class LibraryCatalogService {
                                  MediaItemRepository mediaItemRepository,
                                  MediaItemDtoMapper mediaItemDtoMapper,
                                  TitleDetailsService titleDetailsService,
-                                 LibraryCatalogCleanupService libraryCatalogCleanupService) {
+                                 LibraryCatalogCleanupService libraryCatalogCleanupService,
+                                 ExplorerFolderMetricsService folderMetricsService) {
         this.userRootsService = userRootsService;
         this.mediaTypeResolver = mediaTypeResolver;
         this.titleParser = titleParser;
@@ -65,6 +68,7 @@ public class LibraryCatalogService {
         this.mediaItemDtoMapper = mediaItemDtoMapper;
         this.titleDetailsService = titleDetailsService;
         this.libraryCatalogCleanupService = libraryCatalogCleanupService;
+        this.folderMetricsService = folderMetricsService;
     }
 
     public LibraryScanResult scan(User user) {
@@ -87,11 +91,13 @@ public class LibraryCatalogService {
                     continue;
                 }
                 try {
+                    final long[] scannedFolders = { 0 };
                     final int[] counters = { indexed, updated, skipped };
                     final boolean[] complete = { true };
                     Files.walkFileTree(rootPath, new SimpleFileVisitor<>() {
                         @Override
                         public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                            scannedFolders[0]++;
                             return cancellation.get() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
                         }
 
@@ -136,6 +142,7 @@ public class LibraryCatalogService {
                     skipped = counters[2];
                     if (complete[0] && !cancellation.get()) {
                         completelyScannedRoots.add(rootPath.toAbsolutePath().normalize());
+                        folderMetricsService.recordScannedFolderCount(user, rootPath.toString(), scannedFolders[0]);
                     }
                 } catch (IOException | SecurityException e) {
                     throw new IllegalStateException("No se pudo escanear la biblioteca: " + root, e);
